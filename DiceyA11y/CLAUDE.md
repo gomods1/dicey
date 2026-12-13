@@ -703,9 +703,10 @@ the zip locally (`tools/package_release.ps1 -GameDir <game> -PrismDir <prism fol
 exactly that version. The README (shipped as readme.html) names both installers.
 
 **Releases go to `gomods1/dicey` only** (the user's decision, 2026-12-13). The old mirror,
-`ogomez92/blindey_dungeons` (the mod's first home, remote `blindey`), was synced up to v1.7.0 and
-is no longer updated: do not push or release there. Installers built before 2026-09-29 fetched
-releases from it, so they stop seeing updates after v1.7.0.
+`ogomez92/blindey_dungeons` (the mod's first home), was synced up to v1.7.0 and is no longer
+updated: its remote and branches were removed from this repo, and the user will delete it on
+GitHub. Do not push or release there. Installers built before 2026-09-29 fetched releases from
+it, so they stop seeing updates.
 
 Repository: `gomods1/dicey` (public since 2026-10-22). Its root is the folder *above* this one: it holds
 `DiceyA11y/` and the ignored `game_src/`; `.gitignore` sits there too, and its rules are
