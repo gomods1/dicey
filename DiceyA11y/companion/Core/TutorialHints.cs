@@ -61,13 +61,16 @@ public static class TutorialHints
     /// <summary>
     /// Lines matched through the game's own translation (MyLocale.translate takes the English
     /// line, "|" breaks and tags included, and gives this language's), so every language the game
-    /// has is covered without a copy here. While a tutorial box is up Enter is the game's (the
-    /// tutorial waits for its own steps), so the mouse line is turned into the game's gamepad
-    /// steps, which the mod's card-first order follows too.
+    /// has is covered without a copy here. The tutorial teaches the card first and then the dice
+    /// ("Press A to select your Sword", then "Press A again to select your dice"); on the board
+    /// either order works, and a player who started from the dice heard the tutorial insist on
+    /// the other one (2026-12-13), so its first step says both. The mouse line ("Drag your dice
+    /// to the sword") becomes the same two orders.
     /// </summary>
-    private static readonly (string English, string HintKey)[] TranslatedHints =
+    private static readonly (string English, string[] HintKeys)[] TranslatedHints =
     {
-        ("Drag your dice to the|sword to use it.", "hint.drag"),
+        ("Drag your dice to the|sword to use it.", new[] { "hint.drag", "hint.dice_first" }),
+        ("Press [a_button] to select|your [yellow]Sword[].", new[] { "hint.dice_first" }),
     };
 
     private static string Key(string text) => string.Concat(Screens.StageCleaner.Key(text).Where(c => !char.IsWhiteSpace(c)));
@@ -82,13 +85,13 @@ public static class TutorialHints
         foreach (var (lines, hint) in Hints)
             if (lines.Any(l => key.StartsWith(Key(l), StringComparison.Ordinal)))
                 return text.TrimEnd() + " " + Strings.T(hint);
-        foreach (var (english, hint) in TranslatedHints)
+        foreach (var (english, hints) in TranslatedHints)
         {
             var line = translate?.Invoke(english);
             if (string.IsNullOrEmpty(line)) line = english;
             var lineKey = Key(Screens.StageCleaner.Clean(line));
             if (lineKey.Length > 0 && key.StartsWith(lineKey, StringComparison.Ordinal))
-                return text.TrimEnd() + " " + Strings.T(hint);
+                return text.TrimEnd() + " " + string.Join(" ", hints.Select(h => Strings.T(h)));
         }
         return text;
     }

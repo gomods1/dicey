@@ -151,11 +151,12 @@ public class ScreenHandler
                 // The same button come to rest somewhere else (a popup that slid away with its
                 // OK still focused) is not news; a twin of it is ("Buy, 2 of 3").
                 if (moved || QuietFocus(ctx)) return;
-                var text = DescribeFocus(ctx);
+                var full = DescribeFocus(ctx);
+                var text = FocusEcho(ctx, full);
                 // Text that was just announced comes first; the button belongs after it, so it
                 // must not jump the queue the way an answer to a key press does.
                 if (spokeText && !RecentInput(ctx)) ctx.SayAfterEvents(text); else ctx.Say(text, interrupt: RecentInput(ctx));
-                ctx.FocusItem(FocusLines(ctx, text));
+                ctx.FocusItem(FocusLines(ctx, full));
             }
             // Focus left every button (a battle card without one): coming back to the same
             // caption is a new arrival, not that button sliding somewhere (seen: a card's
@@ -175,6 +176,13 @@ public class ScreenHandler
             _toggleSeen = toggle;
         }
     }
+
+    /// <summary>
+    /// What the focus echo says, given the full description (<see cref="DescribeFocus"/>, which F3,
+    /// a dead arrow key and the item list use). A screen that has just read something on arrival
+    /// may leave it out here so it is not heard twice in a row.
+    /// </summary>
+    protected virtual string FocusEcho(ScreenContext ctx, string full) => full;
 
     /// <summary>True while a focused button is not what Enter does (a battle card's panel while a dice is held): it is not announced.</summary>
     protected virtual bool QuietFocus(ScreenContext ctx) => false;

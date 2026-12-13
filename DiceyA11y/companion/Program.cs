@@ -241,8 +241,9 @@ public static class Program
         {
             ("Desde aquí puedes reorganizar tu equipo.", "Desde aquí puedes reorganizar tu equipo. Press R to open the inventory."),
             ("If you want, you can see what the enemy's moves are here.", "If you want, you can see what the enemy's moves are here. They are the row above your cards: press Up to hear them."),
-            ("Press Enter to select your Sword.", "Press Enter to select your Sword."),
-            ("Drag your dice to the sword to use it.", "Drag your dice to the sword to use it. Press Enter on the Sword, then Enter on a dice."),
+            ("Press Enter to select your Sword.", "Press Enter to select your Sword. Or start from the dice: Enter on a dice, then Enter on the Sword."),
+            ("Drag your dice to the sword to use it.", "Drag your dice to the sword to use it. Press Enter on the Sword, then Enter on a dice. Or start from the dice: Enter on a dice, then Enter on the Sword."),
+            ("Press Enter again to select your dice.", "Press Enter again to select your dice."),
             ("It's another enemy!", "It's another enemy!"),
         };
         (string[] Lines, string Expected)[] joins =

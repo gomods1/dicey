@@ -108,16 +108,26 @@ public sealed class DungeonHandler : ScreenHandler
             _lastPosition = here.Id;
             _fork.Clear();
 
-            // On a walk the cursor stays on the destination and each space passed is only named.
+            // On a walk the cursor stays on the destination. A step lands every 0.6 s and a line
+            // takes two to say, so a line per step piled up behind the walk: a player who reached a
+            // chest and opened it at once heard the steps for seconds, silenced them with Control,
+            // and lost the chest's contents with them (2026-12-13). Empty spaces passed are
+            // therefore not said; something on the way (an apple, a chest) is named, nothing more.
             var route = _walkTo.Length > 0 && _walkTo != here.Id ? Routes(map, here).GetValueOrDefault(_walkTo) : null;
             if (route != null)
-                ctx.Say(Strings.T("map.step", DescribeNode(ctx, here, false), route.Count, DescribeNode(ctx, map[_walkTo], false)), interrupt: false);
+            {
+                _walked = true;
+                if (here.Type != "EMPTY") ctx.Say(DescribeNode(ctx, here, false), interrupt: false);
+            }
             else
             {
+                // The end of a walk cuts off whatever of the walk is still being said: it is stale.
+                var walked = _walked;
+                _walked = false;
                 _walkTo = "";
                 _cursorId = here.Id;   // the cursor travels with the player
                 var text = DescribeHere(ctx, here) + " " + DescribeExits(ctx, map, here);
-                if (first) ctx.SayEvent(text); else ctx.Say(text, interrupt: RecentInput(ctx));
+                if (first) ctx.SayEvent(text); else ctx.Say(text, interrupt: walked || RecentInput(ctx));
                 // Players walked every floor by the arrows alone, not knowing comma and period.
                 if (first && !_hintGiven) { _hintGiven = true; ctx.SayEvent(Strings.T("map.hint")); }
                 if (ctx.State.Focus == null) ctx.FocusItem(CursorLines(ctx, map, here, here));
@@ -128,6 +138,7 @@ public sealed class DungeonHandler : ScreenHandler
     }
 
     private string _walkTo = "";
+    private bool _walked;             // a walk took at least one step: its arrival cuts off the rest of it
     private string _blockedOn = "";   // the enemy space the game refused to walk on from
     private DateTime _arrivedAt = DateTime.MinValue;
 
@@ -248,7 +259,9 @@ public sealed class DungeonHandler : ScreenHandler
         {
             var exits = from.Links.Where(map.ContainsKey).Select(id => map[id]).OrderBy(n => Sector(n.X - from.X, n.Y - from.Y))
                             .Select(n => Strings.T("dir." + Sector(n.X - from.X, n.Y - from.Y))).ToList();
-            ctx.Say(Strings.T("map.no_path", way, string.Join(", ", exits)), interrupt: true);
+            // The answer, then where the cursor still is: "here" alone left the player to guess
+            // which space that was (a player's request for every edge, 2026-12-13).
+            ctx.Say(TextCleanup.JoinSentences(Strings.T("map.no_path", way, string.Join(", ", exits)), DescribeCursor(ctx, map, here, from)), interrupt: true);
             return;
         }
 
@@ -331,9 +344,11 @@ public sealed class DungeonHandler : ScreenHandler
         var map = ReadFloor(ctx, out var here);
         if (here == null) return false;
         var target = CursorNode(map, here);
-        if (target.Id == here.Id) return false;
+        // Enter on something to use (a chest, a fight, a shop) is the game's A, and what the map
+        // was still saying is stale: the screen it opens is heard at once, not after it.
+        if (target.Id == here.Id) { if (here.Type != "EMPTY") ctx.Speech.StopSpeech(); return false; }
         // Standing on an enemy that blocks the way: Enter is the fight, wherever the cursor is.
-        if (here.Type == "ENEMY" && _blockedOn == here.Id) { _cursorId = here.Id; return false; }
+        if (here.Type == "ENEMY" && _blockedOn == here.Id) { _cursorId = here.Id; ctx.Speech.StopSpeech(); return false; }
 
         if (!here.Links.Contains(target.Id))
         {

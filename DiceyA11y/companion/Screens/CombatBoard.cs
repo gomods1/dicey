@@ -245,8 +245,9 @@ public sealed partial class CombatHandler
                         or NavKey.X or NavKey.Y or NavKey.LeftShoulder or NavKey.RightShoulder or NavKey.Select or NavKey.Start)) return false;
         if (!BoardOpen(ctx)) return false;
         // A tutorial or speech box takes Enter (to go on) and Escape; the arrows still browse the
-        // board. The tutorial waits for its own steps, so nothing is held or played under it.
-        if (key is NavKey.Confirm or NavKey.Back && _hold == null && TextboxOpen(ctx)) return false;
+        // board. While something can be played, Enter under a tutorial box stays the board's.
+        if (key is NavKey.Confirm or NavKey.Back && _hold == null && TextboxOpen(ctx)
+            && !(key == NavKey.Confirm && BoardPlaysUnderTutorial(ctx))) return false;
         var acting = Acting(ctx);
         switch (key)
         {
@@ -266,6 +267,27 @@ public sealed partial class CombatHandler
                 if (_hold != null || _raised != null) { LowerDie(ctx); _hold = null; _boardGeneration++; }
                 return false;
         }
+    }
+
+    /// <summary>
+    /// Under a tutorial box (not a fighter's speech), Enter is the board's while some dice can be
+    /// played on some card: a dice or a card is held and the pair played as anywhere else, and the
+    /// other rows do what they always do. Given to the game, A acted on the card under the game's
+    /// cursor, the one the player had last looked at, from whatever row: the game chose that card
+    /// and waited for a dice for it, and Left and Right could not leave it (a player's report,
+    /// 2026-12-13, in the first fight once the Sword comes back next to Combat Roll).
+    /// With nothing to play, Enter is the game's: that is when the tutorial waits for A to go on.
+    /// What is known of the Warrior's tutorial (both fights played through, 2026-12-13): a box that
+    /// Enter must move on ("Nice! Because you used a 5", "Oh no, you rolled a 1!", "When you take
+    /// damage...") only comes up when no dice and card can be played, and a box that waits for a
+    /// play ("Press A to select your Sword", "A 4! Try again!", "This Battle Axe... needs 4 or less",
+    /// "We're all charged up!") goes on when the board's drop plays the pair, as a mouse player's
+    /// drag does.
+    /// </summary>
+    private bool BoardPlaysUnderTutorial(ScreenContext ctx)
+    {
+        if (SpeechBoxOpen(ctx) || !Acting(ctx)) return false;
+        return CurrentBoard(ctx).Dice.Any(d => !d.Die.Locked && d.Fits.Any(f => f));
     }
 
     /// <summary>

@@ -89,14 +89,25 @@ public abstract class CardScreenHandler : ScreenHandler
 
     protected override bool ShouldSpeak(ScreenContext ctx, Paragraph p) => !_cards.Any(c => c.Contains(p));
 
-    /// <summary>"Buy" alone says nothing: name the card it belongs to first.</summary>
+    /// <summary>
+    /// "Buy" alone says nothing: name the card it belongs to first. F3, an arrow that moves
+    /// nothing and the item list all come here, so the card is always in it: a player who
+    /// silenced the opening "You found: ..." heard only "Press Enter to take" from all three and
+    /// could not find out what the chest held (2026-12-13).
+    /// </summary>
     public override string DescribeFocus(ScreenContext ctx)
     {
         var label = base.DescribeFocus(ctx);
         var index = FocusedCard(ctx);
-        if (index < 0 || _cards.Count < 2 && ReadCardsOnEntry) return label;
-        return TextCleanup.JoinSentences(DescribeCard(ctx, index), label);
+        // The one card a screen read on arrival is what its one button takes, wherever the button sits.
+        if (index < 0 && ReadCardsOnEntry && _cards.Count == 1 && ctx.State.Buttons.Count == 1) index = 0;
+        return index < 0 ? label : TextCleanup.JoinSentences(DescribeCard(ctx, index), label);
     }
+
+    /// <summary>The card just read on arrival is not read again by the focus echo that follows it: only its button.</summary>
+    protected override string FocusEcho(ScreenContext ctx, string full)
+        => ReadCardsOnEntry && _cards.Count < 2 && (FocusedCard(ctx) >= 0 || _cards.Count == 1 && ctx.State.Buttons.Count == 1)
+            ? base.DescribeFocus(ctx) : full;
 
     public override string DescribeScreen(ScreenContext ctx)
     {

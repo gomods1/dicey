@@ -90,6 +90,10 @@ public sealed partial class CombatHandler : ScreenHandler
         _refused.Clear();
         _choicesSaid = "";
         _dialog = null;
+        _tutorialOpen = new HashSet<string>();
+        _tutorialNew.Clear();
+        _tutorialKeys = new List<string>();
+        _tutorialText = "";
         _paused = false;
         _pauseLabels.Clear();
         _pauseClosedAt = DateTime.MinValue;
@@ -115,8 +119,11 @@ public sealed partial class CombatHandler : ScreenHandler
         var paused = PauseMenuOpen(ctx);
         if (_paused && !paused) _pauseClosedAt = DateTime.UtcNow;
         _paused = paused;
+        AnnounceTutorial(ctx);   // before the stage is read: its text in a tutorial box is left to this
         base.OnPoll(ctx);
         _narrator.Poll(ctx);
+        foreach (var line in _tutorialNew) ctx.SayEvent(line);
+        _tutorialNew.Clear();
 
         // The pause menu (F11) is a screen of its own laid over the battle. The card cursor is
         // frozen beneath it, and must stay silent while the player moves through the options.
@@ -212,16 +219,74 @@ public sealed partial class CombatHandler : ScreenHandler
     /// <summary>
     /// Whether the game has a speech or tutorial box up. Boxes are displayobjects.Textbox
     /// (field "dismissed"): the tutorial keeps its own as TextboxCommand in Tutorial.textboxes
-    /// (actualtextbox), everything else lives in the Art.textboxmap string map. Both were
-    /// found empty in a battle without speech (so labels such as a burning dice's "Costs 2
-    /// health" do not count). HYPOTHESIS: not yet observed while a box was actually open.
+    /// (actualtextbox), everything else lives in the Art.textboxmap string map. Both are empty in
+    /// a battle without speech (so labels such as a burning dice's "Costs 2 health" do not count);
+    /// both were seen open in the Warrior's tutorial fights (2026-12-13).
     /// </summary>
-    private static bool TextboxOpen(ScreenContext ctx)
+    private static bool TextboxOpen(ScreenContext ctx) => TutorialBoxOpen(ctx) || SpeechBoxOpen(ctx);
+
+    private static bool TutorialBoxOpen(ScreenContext ctx)
     {
         var tutorial = ctx.Bridge.Pluck("{Tutorial}.textboxes", "actualtextbox.dismissed");
-        if (tutorial != null && tutorial.Any(r => r[0].Exists && !r[0].AsBool())) return true;
+        return tutorial != null && tutorial.Any(r => r[0].Exists && !r[0].AsBool());
+    }
+
+    /// <summary>A fighter talking (Art.textboxmap: "Ahhh! A new contestant!"): A only goes on, it plays nothing.</summary>
+    private static bool SpeechBoxOpen(ScreenContext ctx)
+    {
         var keys = ctx.Bridge.Request("iter", "{Art}.textboxmap.keys()");
         return keys.Length > 0 && !keys.StartsWith('!');
+    }
+
+    // ------------------------------------------------------------------ the tutorial's boxes
+
+    private HashSet<string> _tutorialOpen = new();
+    private readonly List<string> _tutorialNew = new();   // said after the narrator: "5 damage", then "Nice! That did 5 damage"
+    private List<string> _tutorialKeys = new();
+    private string _tutorialText = "";
+
+    /// <summary>
+    /// The tutorial's boxes (Tutorial.textboxes, TextboxCommand: istutorial, originaltext in English
+    /// with "|" line breaks; open while actualtextbox.dismissed is false) are read from state, once
+    /// each time one opens, in the player's language (MyLocale.translate of the English line, the
+    /// key TutorialHints matches too). Read off the stage, they were lost: a box drawn over a card
+    /// was taken for the card's own text ("Press A to select your Sword" lies over the Sword, "This
+    /// fireball, for example?" over the enemy's Fireball), and a line already said once in a battle
+    /// was never said again (the second "Press X to End Turn"). Seen 2026-12-13 on a fresh save.
+    /// </summary>
+    private void AnnounceTutorial(ScreenContext ctx)
+    {
+        var rows = ctx.Bridge.Pluck("{Tutorial}.textboxes", "actualtextbox.dismissed", "istutorial", "originaltext");
+        var open = new HashSet<string>();
+        var keys = new List<string>();
+        var texts = new List<string>();
+        for (var i = 0; rows != null && i < rows.Count; i++)
+        {
+            var r = rows[i];
+            if (!r[0].Exists || r[0].AsBool() || !r[1].AsBool() || r[2].Kind != GameValueKind.String) continue;
+            var english = r[2].AsString();
+            var text = ctx.Translate(english);
+            if (text.Length == 0) continue;
+            var id = i + "|" + english;
+            open.Add(id);
+            keys.Add(NoSpaces(StageCleaner.Key(text)));
+            texts.Add(text);
+            if (!_tutorialOpen.Contains(id))
+                _tutorialNew.Add(TutorialHints.Apply(text, line => ctx.Bridge.Eval("{MyLocale}.translate(" + GameValue.Quote(line) + ")").AsString()));
+        }
+        _tutorialOpen = open;
+        _tutorialKeys = keys;
+        _tutorialText = string.Join(" ", texts);
+    }
+
+    private static string NoSpaces(string key) => string.Concat(key.Where(c => !char.IsWhiteSpace(c)));
+
+    /// <summary>Stage text that belongs to an open tutorial box, said from state already (as a whole, or a line of it while it types out).</summary>
+    private bool InTutorialBox(Paragraph p)
+    {
+        if (_tutorialKeys.Count == 0) return false;
+        var key = NoSpaces(p.Key);
+        return key.Length > 0 && _tutorialKeys.Any(k => k.Contains(key, StringComparison.Ordinal));
     }
 
     private bool _paused;
@@ -252,6 +317,7 @@ public sealed partial class CombatHandler : ScreenHandler
     protected override bool ShouldSpeak(ScreenContext ctx, Paragraph p)
     {
         if (_paused) return true;
+        if (InTutorialBox(p)) return false;                  // AnnounceTutorial said it, from state
         if (_narrator.IsStatusLabel(p.Text)) return false;   // "Burn 1" floating over a fighter: the narrator said it
         if (BareNumber().IsMatch(p.Text) || HealthFraction().IsMatch(p.Text)) return false;
         if (HealthLead().IsMatch(p.Text)) return false;   // "15/24 FURY": the health bar and its label
@@ -291,8 +357,9 @@ public sealed partial class CombatHandler : ScreenHandler
         if (ctx.State.Focus != null || _paused) return DescribeFocus(ctx);
         // While somebody is talking the arrows move nothing: say the line again, not a card.
         // (Before the dice are thrown there is no card to act on, so a line on screen is the answer.)
-        if (_dialog != null && ctx.Stage.Current.Any(p => p.Key == _dialog.Key)
-            && (!_phase.EndsWith("allocatedice", StringComparison.Ordinal) || TextboxOpen(ctx))) return _dialog.Text;
+        var dialog = _tutorialText.Length > 0 ? _tutorialText
+                   : _dialog != null && ctx.Stage.Current.Any(p => p.Key == _dialog.Key) ? _dialog.Text : "";
+        if (dialog.Length > 0 && (!_phase.EndsWith("allocatedice", StringComparison.Ordinal) || TextboxOpen(ctx))) return dialog;
         if (!_phase.StartsWith("playerturn", StringComparison.Ordinal)) return "";
         if (_limitPrompt || _fleePrompt) return DescribeFocus(ctx);
         return ctx.Bridge.Eval(Combat + ".gamepad_dicemode").AsBool() ? string.Join(". ", DiceParts(ctx, out _)) : DescribeSelectedCard(ctx, brief: true);

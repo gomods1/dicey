@@ -94,11 +94,16 @@ public static partial class StageCleaner
         {
             ("es", @"\bla\s+palanca\s+izquierda\b"), ("es", @"\bel\s+stick\s+izquierdo\b"),
             ("en", @"\bthe\s+left\s+stick\b"), ("en", @"\bleft\s+stick\b"),
-            ("ar", "العصا اليسرى"), ("br", @"\bcontrole\s+esquerdo\b"), ("ca", @"\bpalanca\s+esquerra\b"),
-            ("cy", @"\bFfon\s+Chwith\b"), ("de", @"\blinke[nrm]?\s+Stick\b"), ("fr", @"\bstick\s+gauche\b"),
-            ("ie", @"\bMaide\s+Clé\b"), ("it", @"\bstick\s+sinistro\b"), ("ja", "Lスティック"), ("ko", "L 스틱"),
+            // The article before the stick goes with it where the arrows' own words carry one
+            // ("Utilisez le les flèches" was heard in the French tutorial, 2026-12-13).
+            ("ar", "العصا اليسرى"), ("br", @"\bo\s+controle\s+esquerdo\b"), ("br", @"\bcontrole\s+esquerdo\b"),
+            ("ca", @"\bla\s+palanca\s+esquerra\b"), ("ca", @"\bpalanca\s+esquerra\b"),
+            ("cy", @"\bFfon\s+Chwith\b"), ("de", @"\bden\s+linke[nrm]?\s+Stick\b"), ("de", @"\blinke[nrm]?\s+Stick\b"),
+            ("fr", @"\ble\s+stick\s+gauche\b"), ("fr", @"\bstick\s+gauche\b"),
+            ("ie", @"\ban\s+Maide\s+Clé\b"), ("ie", @"\bMaide\s+Clé\b"), ("it", @"\blo\s+stick\s+sinistro\b"), ("it", @"\bstick\s+sinistro\b"),
+            ("ja", "Lスティック"), ("ko", "L 스틱"),
             ("nl", @"\blinkerstick\b"), ("pl", @"\blew(?:ego|y|ym)\s+drążk(?:a|iem|u)?\b"), ("sz", @"\blew(?:ego|y|ym)\s+drążk(?:a|iem|u)?\b"),
-            ("pt", @"\bmanípulo\s+esquerdo\b"), ("ru", @"Левы[йм][\s_]+мини-джойстик(?:ом)?"),
+            ("pt", @"\bo\s+manípulo\s+esquerdo\b"), ("pt", @"\bmanípulo\s+esquerdo\b"), ("ru", @"Левы[йм][\s_]+мини-джойстик(?:ом)?"),
             ("sc", "L摇杆"), ("tc", "L操控搖桿"), ("tr", @"\bSol\s+Çubuğu?\b"),
         }.Select(w => (w.Item1, new Regex(w.Item2, RegexOptions.IgnoreCase), "key.arrows")).ToArray();
 

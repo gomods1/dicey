@@ -113,6 +113,9 @@ public sealed class PickupHandler : CardScreenHandler
 
     protected override string CursorState(ScreenContext ctx) => _witch ? ctx.Bridge.Eval(Page).Raw : base.CursorState(ctx);
 
+    /// <summary>One card and its Take button: no arrow can move anything, so the answer need not wait to see (it took 600 ms).</summary>
+    protected override int DeadKeyDelayMs => _witch || Cards.Count > 1 ? base.DeadKeyDelayMs : 60;
+
     protected override string DescribeFocusBrief(ScreenContext ctx)
         => _witch && _page >= 0 ? DescribePage(ctx, _page) : base.DescribeFocusBrief(ctx);
 

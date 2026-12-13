@@ -278,9 +278,17 @@ screen today. Rules learned from the second play-test:
   heard as "Ok, 1 of 2. Ok, 1 of 2. Ok" (FocusKey carries the position while twins exist).
 - **A lone button is what Enter does**: `PressEnterTo` says "Press Enter to take" / "Pulsa
   Intro para coger"; short labels stay "Ok, press Enter".
+- **F3, a dead arrow key and the item list use `DescribeFocus`; the focus echo uses `FocusEcho`**
+  (by default the same). On "You found ..." the card read on arrival is left out of the echo
+  only: a player who silenced the opening heard just "Press Enter to take" from F3, the arrows
+  and Ctrl+Up alike, and could not learn what the chest held (2026-12-13). The one card a pickup
+  screen read belongs to its one button wherever the button sits, and an arrow there is answered
+  after 60 ms, not 450 (nothing can move).
 - Tutorial lines that point at the screen get the key appended (`TutorialHints`: R for the
   inventory, Tab for the enemy's moves), matched on the cleaned text (spaces ignored) in all
-  21 languages, the lines copied from each `cutscenes.csv`.
+  21 languages, the lines copied from each `cutscenes.csv`. The stick wording ("Utilisez le
+  [yellow]stick gauche[]") takes its article with it where the arrows' words carry one: "Utilisez
+  le les flèches" was heard (fixed for fr, it, de, ca, pt, br, ie, 2026-12-13).
 - **The mod's own words** follow `MyLocale.currentlanguage`: English and Spanish in
   `Core/Strings.cs`, the controller twins in `Strings.Pad.cs`, every other language in
   `companion/Locale/<code>.json` (embedded; machine translated 2026-10-15, keys = the English
@@ -330,7 +338,17 @@ POIs"), Space snaps the cursor back and says the player's exits (players got los
 (`_mark` = "floor|node", so another floor ignores it; named only in the cursor's own
 description, not in every step of a walk), P walks to the cursor one stick push per landed step
 (any key, a menu or a blocking enemy ends it), Enter walks when the cursor is one step away
-and is the game's A on the player's own node. An enemy blocks onward movement until fought;
+and is the game's A on the player's own node. **A walk is quiet between its ends**: the route
+once, nothing for an empty space passed, the name of anything else passed ("apple"), and the
+arrival interrupts. A step lands every 0.6 s and a line took 2 s, so a line per step piled up: a
+player opened a chest on arriving, heard the steps for seconds, silenced them with Control and
+lost "You found ..." with them (2026-12-13). Enter on the player's own non-empty space stops
+speech before the game's A, for the same reason. An arrow with no path says the paths there are,
+then the cursor's space (`DescribeCursor`). **Standing on a space uses nothing** (verified
+2026-12-13 on the tutorial floor): the player stood on an apple at 14 health, stepped off, and
+the apple was still there at 14; on an enemy's space a step back the way they came was allowed,
+onward was not. The mod moves only by stick pushes, so this is the game's rule for every player,
+not a mod advantage. An enemy blocks onward movement until fought;
 a step that goes nowhere is announced, and when the block is an enemy the cursor snaps to
 the player's space (`_blockedOn`) so Enter is the fight, not "that is 3 steps away". (This replaced a Left/Right-destination, Up-to-step scheme
 after the first blind play-test.) Chest contents (`GraphNode.item`) are deliberately never spoken:
@@ -404,9 +422,33 @@ narrator's last reading). What the board does to the game, all verified live:
   wrote one request at a time.
 - **The game keeps the keys** in its own dice mode, in `gamepad_buttonmode`, under the prompts and
   the pause menu, during the Witch's slot choice, and when several buttons are up (jackpot prizes,
-  the six request dice). Under a tutorial or speech box Enter and Escape are the game's (the
-  tutorial waits for its own steps: A on the Sword, A on a dice); the arrows still browse. The
-  tutorial's first fight was played through on a fresh save this way (2026-12-13).
+  the six request dice). Under a fighter's speech (`Art.textboxmap`) Enter and Escape are the
+  game's; the arrows still browse.
+- **Under a tutorial box** (`Tutorial.textboxes`, a `TextboxCommand` per box, open while
+  `actualtextbox.dismissed` is false) Enter is the board's while some dice fits some card
+  (`BoardPlaysUnderTutorial`), and the game's otherwise. Given to the game, A acted on the card
+  under the game's cursor from any row: a player looked at a card, went down to the dice, pressed
+  Enter on one and was put in the game's dice mode for that card, unable to leave it (2026-12-13).
+  The rule rests on the Warrior's tutorial, all three fights played through on a fresh save in
+  French with the board's keys only, both orders (2026-12-13; state names in `Tutorial.state`,
+  "firstfight_*", "battleaxe_instructions*", "secondfight_*", "jesterfight_*"): a box that A must
+  move on ("Nice! Because you used a 5", "Now, it's his turn...", "Oh no, you rolled a 1!", "When
+  you take damage...", "Bam!") only comes up when nothing can be played; a box that waits for an
+  action ("Press A to select your Sword", the rerolls, "Alright, let's use it on our Sword!", "This
+  Battle Axe... needs 4 or less", "We're all charged up!", "If you want, you can see what the
+  enemy's moves are here") goes on when the board's drop plays the pair (as a mouse player's drag
+  does), and the game's own A on a card there selected it without moving the box on. "Press A to
+  select your Sword" played dice-first skipped "Press A again" and went straight to "Nice!". Boxes
+  of type 0 (`clicktodismiss`, the enemy's turn: "Ouch.", the fireball pair) go with A. The
+  tutorial gives and takes cards between turns (the Sword leaves, Combat Roll comes): the
+  narrator's "You: lost Sword" is true.
+- **Tutorial text is read from state** (`AnnounceTutorial`): each box once per opening, as
+  `MyLocale.translate(originaltext)` with `TutorialHints`, after the narrator's events of the same
+  poll ("6 damage", then "Bam! 6 damage!"); stage paragraphs inside an open box are dropped. Off the
+  stage, "Press A to select your Sword" (drawn over the Sword) and "This fireball, for example?"
+  (over the enemy's Fireball) were taken for card text and never read, and the second "Press X to
+  End Turn" was muted as a line already said in the battle. The first step's line gets "Or start
+  from the dice: ..." (`hint.dice_first`): a player heard the tutorial insist on card first.
 - **The Witch** throws a dice with Y (`Game.throwdice`; a strip of its own under the book, "THROW
   DICE (Y): Do 1 damage", while `SpellbookPublic.canthrowdice`). Her book never takes the number of
   an empty page ("Dice doesn't fit!"), and a dice dropped over the strip did nothing. Y threw the
@@ -477,7 +519,10 @@ new gadget is Y" is said), and in `finished`. The drawn "LEVEL UP" is muted afte
 `LevelUpScreen.lastbattleexpreward`, `lastbattlegoldreward`, `nextlevelexp` are read (once
 `giveexp` is 0, or the "to next level" figure is stale). `state` walks `gainxp` →
 `chooserequiredrewards` → `chooseoptionalrewards` → (`inventorgadgets`) → `finished`. What
-is on offer is `leveluprewards` filtered to `Game.player.level`.
+is on offer is `leveluprewards` filtered to `Game.player.level`. A required reward's words are
+matched to its Take button by left edge or middle: the French "UN DÉ SUPPLÉMENTAIRE !" starts
+1290 px left of Take and only "VOUS RECEVEZ" was read. The drawn "LEVEL UP" is the game's
+`translate("Level Up")` ("Niveau+"), muted after the mod's own line in every language.
 
 **Cards anywhere (`CardText`, `CardScreenHandler`)** — a card is described from the
 `elements.Equipment` object: name + `namemodifier`, rules text, `slots`. Rules text comes

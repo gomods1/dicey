@@ -141,7 +141,10 @@ public sealed partial class LevelUpHandler : CardScreenHandler
     private static string ColumnCaption(ScreenContext ctx, NavButton focus, double halfWidth = 450, int top = 400)
     {
         var labels = new HashSet<string>(ctx.State.Buttons.Select(b => StageCleaner.Key(b.Label)));
-        var lines = ctx.Stage.Current.Where(p => p.Y > top && p.Y < focus.Y - 20 && Math.Abs(p.X - focus.X) < halfWidth && !labels.Contains(p.Key))
+        // By the left edge or the middle: a long line is centred over its button and starts far to
+        // the left of it ("UN DÉ SUPPLÉMENTAIRE !" starts 1290 px left of Take; only "VOUS RECEVEZ" was read).
+        var lines = ctx.Stage.Current.Where(p => p.Y > top && p.Y < focus.Y - 20 && !labels.Contains(p.Key)
+                                                 && Math.Min(Math.Abs(p.X - focus.X), Math.Abs(p.X + p.Width / 2.0 - focus.X)) < halfWidth)
                        .Select(p => p.Text);
         return TextCleanup.JoinLines(lines);
     }
@@ -192,7 +195,8 @@ public sealed partial class LevelUpHandler : CardScreenHandler
            && !(_state == "inventorgadgets" && p.Y > 1400)                              // gadget captions: read with their button
            && !(RequiredReward && p.Y > 150 && p.Y < 1700)                                 // the reward's words: read with Take (the button registers a poll after them)
            && !p.Text.TrimEnd().EndsWith(':')                                           // "Next level:" labels a row of stars
-           && !(_leveled && Letters(p.Text) == Letters(Strings.T("levelup.leveled"))); // the drawn "LEVEL UP": said already
+           && !(_leveled && Letters(p.Text) is var drawn                                // the drawn "LEVEL UP": said already
+                && (drawn == Letters(Strings.T("levelup.leveled")) || drawn == Letters(ctx.Translate("Level Up"))));   // "NIVEAU+" in French
 
     private static string Letters(string text) => new(text.Where(char.IsLetter).Select(char.ToUpperInvariant).ToArray());
 

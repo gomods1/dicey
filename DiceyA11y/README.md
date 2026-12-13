@@ -162,6 +162,10 @@ You can play a dice from either side, as a sighted player does:
 - **Escape** puts back what you picked. You land on the card the game's cursor was on if it
   takes your dice, otherwise on the first card or dice that fits.
 
+The Warrior's tutorial teaches the card first ("Press Enter to select your Sword"); the mod adds
+that starting from the dice works too, and both orders play through the tutorial. While one of
+its boxes only wants you to read it ("Nice! Because you used a 5..."), Enter moves it on.
+
 **E** ends your turn (or Enter on "End turn" in the actions row). Damage, healing, status
 effects, what the enemy plays and whose turn it is are spoken as they happen. A status effect is
 explained the first time it appears in a fight ("Frog shield 3. Blocks the opponent's damage").
@@ -242,20 +246,23 @@ work differently:
 
 | Key | Does |
 |---|---|
-| **Arrow keys** | Move a cursor along the paths, from space to space, to explore the map. This never moves you. Paths run up right, down right, down left, up left and sometimes straight up or down. An arrow follows the path on that side; when two paths lead that way both are named and one of the other arrows picks, so "up right" is Up and Right in either order. Each space says what it is and how far from you it is |
+| **Arrow keys** | Move a cursor along the paths, from space to space, to explore the map. This never moves you. Paths run up right, down right, down left, up left and sometimes straight up or down. An arrow follows the path on that side; when two paths lead that way both are named and one of the other arrows picks, so "up right" is Up and Right in either order. Each space says what it is and how far from you it is. With no path that way you hear the paths there are, then where the cursor still is |
 | **Comma / Period** | Jump the cursor to the previous / next point of interest: the exits from your space first, then enemies, chests, shops, the way down. A chest you opened or an enemy you beat becomes an empty space and leaves the list, so the list is what is left to do on the floor |
 | **Space** | Bring the cursor back to the space you are on, and say what is around it |
 | **M** | Mark the space under the cursor (an exit, an apple or a shop you leave for later); M again on it removes the mark. One mark per floor |
 | **G** | Jump the cursor to the marked space; then P walks you there |
-| **P** | Walk to the space under the cursor. The way is said first; any key stops the walk, and so does an enemy standing in the way |
-| **Enter** | On a space one step away: walk there. On your own space: use it (open the chest, start the fight, enter the shop, go down). Further away nothing happens, and you are told how far it is |
+| **P** | Walk to the space under the cursor. The way is said first; the empty spaces you pass are not read out (something on the way, such as an apple, is named), and arriving says where you are, cutting off whatever of the walk was still being read. Any key stops the walk, and so does an enemy standing in the way |
+| **Enter** | On a space one step away: walk there. On your own space: use it (open the chest, start the fight, enter the shop, go down); what the map was still saying stops, so you hear what opens at once. Further away nothing happens, and you are told how far it is |
 
 Your health, gold, level, dice and cards are in the **Player** list (Ctrl+Left / Right), and
 **Ctrl+H** reads your health from anywhere. **F5** describes the whole floor: where you are,
 your exits and everything further away.
 
-Walking is always safe: nothing happens on a space until you press Enter there. An enemy
-blocks the way past it until you fight it, and the mod tells you so.
+Walking is always safe: nothing happens on a space until you press Enter there. That is the
+game's own rule, not something the mod adds: the mod walks you with the same controller pushes
+a sighted player uses, so you can stand on an apple and leave it for later, pass a chest, or
+step back off an enemy you have not fought, exactly as they can. An enemy blocks the way past
+it until you fight it, and the mod tells you so.
 
 ### Reading
 
@@ -263,7 +270,7 @@ blocks the way past it until you fight it, and the mod tells you so.
 |---|---|
 | **F1** | Help for the current screen, as a list (Ctrl+Up / Ctrl+Down to step through) |
 | **F2** | Repeat the last announcement |
-| **F3** | Read the focused item again, in full |
+| **F3** | Read the focused item again, in full (on "You found..." after a chest, that is the item and Take) |
 | **F4** | Read everything on screen |
 | **F5** | Overview: on the map, the floor; in battle, both fighters, your dice and all cards |
 | **F6 / F7** | Your cards / the enemy's cards |
