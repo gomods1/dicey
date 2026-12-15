@@ -114,8 +114,17 @@ public sealed partial class CombatHandler
             if (description.Length > 0) parts.Add(description);
         }
 
-        // A Reunion skill panel has no name of its own on its face: say what it is first.
-        if (holder.EndsWith("reunion", StringComparison.Ordinal) && holder != "thiefreunion" && parts.Count > 0)
+        // The Reunion Witch's panel is a card with a name of its own, drawn over it (Mastermind,
+        // Fighter.stolencard); her button is on the actions row (DescribeSkillPanel).
+        const string mastermind = "{Game}.player.stolencard";
+        if (holder == "witchreunion" && ctx.Bridge.Eval(mastermind + ".name").Exists)
+        {
+            if (face.Count == 0) { parts.Clear(); parts.Add(CardText.Description(ctx, mastermind)); }
+            parts.Insert(0, CardText.Name(ctx, mastermind));
+            parts.RemoveAll(p => p.Length == 0);
+        }
+        // Another Reunion skill panel has no name of its own on its face: say what it is first.
+        else if (holder.EndsWith("reunion", StringComparison.Ordinal) && holder != "thiefreunion" && parts.Count > 0)
         {
             var face_ = string.Join(", ", parts);
             parts.Clear();
@@ -192,8 +201,10 @@ public sealed partial class CombatHandler
     /// <summary>
     /// In the Reunion episodes the Warrior, Thief and Witch carry a skill panel (skillcard
     /// "warriorreunion", "thiefreunion", "witchreunion") fired with Y. The Thief's is also a card the
-    /// cursor lands on (see CursorSkips). What it does is
-    /// fired with Y. What it does is only drawn on it, so it is read from inside its rectangle.
+    /// cursor lands on (see CursorSkips). What it does is only drawn on it, so it is read from inside
+    /// its rectangle. The Witch's rectangle holds the Mastermind card and its Stun rule, which are no
+    /// button; hers, "RETRY (3 uses this turn)", is drawn under them and starts the puzzle again
+    /// (the card's text was once read as what R does, 2026-12-15).
     /// </summary>
     private static string DescribeSkillPanel(ScreenContext ctx)
     {
@@ -201,6 +212,14 @@ public sealed partial class CombatHandler
         var panel = rows.FirstOrDefault(r => r[0].AsString().EndsWith("reunion", StringComparison.Ordinal));
         if (panel == null) return "";
         var rect = new Rect(panel[1].AsDouble(), panel[2].AsDouble(), panel[3].AsDouble(), panel[4].AsDouble());
+        if (panel[0].AsString() == "witchreunion")
+        {
+            // Measured from the Mastermind card: the panel's own y moves with the number of cards
+            // (630 with two, 774 with four), what is drawn does not (card 440, RETRY 1460, uses 1577).
+            var card = ctx.Bridge.Batch("{Game}.player.stolencard.x", "{Game}.player.stolencard.y", "{Game}.player.stolencard.width");
+            if (!card[0].Exists) return "";
+            rect = new Rect(card[0].AsDouble(), card[1].AsDouble() + 940, card[2].AsDouble(), 280);
+        }
         var text = string.Join(", ", ctx.Stage.Current.Where(rect.Contains).Select(p => p.Text));
         if (panel[0].AsString() == "thiefreunion")
             return text.Length == 0 ? "" : Strings.T(ctx.Bridge.Eval("{Reunion}.thiefcard_created").AsBool() ? "reunion.thief_panel" : "reunion.thief_panel_used", text);

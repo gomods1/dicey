@@ -145,6 +145,8 @@
  "dice.burning": "infuocato",
  "dice.none": "Non ti restano dadi",
  "cards.none": "Non ti restano carte",
+ "actions.none": "Nessuna azione disponibile per ora",
+ "action.wait": "Aspetta un momento, il tuo turno sta iniziando",
  "dice.list": "I tuoi dadi: {0}",
  "cards.yours": "Le tue carte: {0}",
  "cards.enemy": "Carte del nemico: {0}",

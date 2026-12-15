@@ -145,6 +145,8 @@
  "dice.burning": "em chamas",
  "dice.none": "Já não tens dados",
  "cards.none": "Já não tens cartas",
+ "actions.none": "Nenhuma ação disponível de momento",
+ "action.wait": "Espera um momento, o teu turno está a começar",
  "dice.list": "Os teus dados: {0}",
  "cards.yours": "As tuas cartas: {0}",
  "cards.enemy": "Cartas do inimigo: {0}",

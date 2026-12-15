@@ -19,6 +19,7 @@ namespace DiceyA11y.Screens;
 ///   your dice      the dice still free, in the order the game lays them out
 ///   you            your health, dice, limit break, level and gold, then your statuses
 ///   actions        limit break, skill panel, the Jester's discard, end turn, flee: Enter does each
+///                  (only what the game has on screen: its tutorial brings them in one by one)
 ///
 /// Enter on a card or a dice holds it and moves to the other row; Enter on the other plays the
 /// pair; Escape puts it back. While a pair is in view the dice is carried over the card, where a
@@ -59,8 +60,14 @@ public sealed partial class CombatHandler
 
     /// <summary>True while the player's dice are thrown and it is their move: the board then acts on the game.</summary>
     private bool _acting;
+    /// <summary>Whose turn the last read said ("player" / "monster"), and the highest turn number of the battle so far.</summary>
+    private string _turnOf = "";
+    private int _turnNumber = -1;
+    /// <summary>The action last named, by its button: the list changes under the player (the tutorial, a spent discard).</summary>
+    private PadButton? _action;
 
-    private sealed record GroupItem(string Text, List<string> Lines);
+    /// <summary>One item of a row. An action has the game button Enter presses; a blocked one is drawn but does nothing now.</summary>
+    private sealed record GroupItem(string Text, List<string> Lines, PadButton? Button = null, bool Blocked = false);
     private sealed record DieItem(int Index, int Value, bool Blind, bool Locked, bool Frozen, bool Burning, bool AltBurn, bool Priority, double HomeX, double HomeY);
 
     /// <summary>A card of the row, with what holding and dropping on it needs.</summary>
@@ -86,6 +93,9 @@ public sealed partial class CombatHandler
         _hold = null;
         _raised = null;
         _acting = false;
+        _turnOf = "";
+        _turnNumber = -1;
+        _action = null;
         _board = null;
         _expect = null;
         Array.Clear(_rowItems);
@@ -177,27 +187,38 @@ public sealed partial class CombatHandler
 
     // ------------------------------------------------------------------ turn edges
 
-    /// <summary>Whether the player may act now; at the start of a turn the playing row last used comes back, at its end what was held is put back.</summary>
-    private void TrackActing(ScreenContext ctx, bool acting)
+    /// <summary>
+    /// Whether the player may act now; as the turn passes to them the playing row last used comes
+    /// back, and at either edge what was held is put back. The row comes back with "Your turn." and
+    /// not when the dice land 1.6 s later: a player who went to End turn in between heard "End
+    /// turn", was put back on the dice without a word, and Enter picked up a dice (2026-12-15).
+    /// The Reunion Witch's Retry deals the same turn again (turncount goes 3, 2, 3): not a new one.
+    /// </summary>
+    private void TrackActing(ScreenContext ctx, string turn, int number, bool acting)
     {
+        if (turn != _turnOf || number > _turnNumber)
+        {
+            _turnOf = turn;
+            _turnNumber = Math.Max(_turnNumber, number);
+            if (turn == "player")
+            {
+                _rowAt[(int)Row.Dice] = 0;
+                if (_row is not (Row.Cards or Row.Dice)) _row = _playRow;
+            }
+        }
         if (acting == _acting) return;
         _acting = acting;
         LowerDie(ctx);
         _hold = null;
         _board = null;
-        if (acting)
-        {
-            _rowAt[(int)Row.Dice] = 0;
-            if (_row is not (Row.Cards or Row.Dice)) _row = _playRow;
-        }
     }
 
     /// <summary>The player's dice are on the table and it is their move.</summary>
     private bool Acting(ScreenContext ctx)
     {
-        var v = ctx.Bridge.Batch(Combat + ".state", Combat + ".turn");
+        var v = ctx.Bridge.Batch(Combat + ".state", Combat + ".turn", Combat + ".turncount");
         var acting = v[1].AsString() == "player" && v[0].AsString().EndsWith("allocatedice", StringComparison.Ordinal) && !_narrator.Ended;
-        TrackActing(ctx, acting);
+        TrackActing(ctx, v[1].AsString(), v[2].AsInt(), acting);
         return acting;
     }
 
@@ -257,26 +278,64 @@ public sealed partial class CombatHandler
             case NavKey.GroupNext: MoveRow(ctx, +1, wrap: true, acting); return true;
             case NavKey.Left or NavKey.ItemPrevious: MoveInRow(ctx, -1, acting); return true;
             case NavKey.Right or NavKey.ItemNext: MoveInRow(ctx, +1, acting); return true;
-            case NavKey.Confirm: return acting && Activate(ctx);
+            case NavKey.Confirm: return acting ? Activate(ctx) : EnterOffTurn(ctx);
             case NavKey.Back:
                 if (_hold == null) return false;
                 CancelHold(ctx);
                 return true;
             default:
+                // A button the tutorial has not brought in yet, or a silenced limit break: the game
+                // would ignore the key without a sound. The answer is what the tutorial is asking
+                // for, or why it is blocked.
+                if (acting && ActionButton(key) is { } button)
+                {
+                    var action = CurrentRowItems(ctx, Row.Actions, acting).FirstOrDefault(a => a.Button == button);
+                    var answer = action == null ? _tutorialText : action.Blocked ? action.Text : "";
+                    if (answer.Length > 0) { ctx.Say(answer, interrupt: true); return true; }
+                }
                 // End turn, a skill, the limit break, fleeing, the pause menu: whatever was held is put back first.
                 if (_hold != null || _raised != null) { LowerDie(ctx); _hold = null; _boardGeneration++; }
                 return false;
         }
     }
 
+    /// <summary>The shortcuts that stand for an item of the actions row which may be hidden or blocked.</summary>
+    private static PadButton? ActionButton(NavKey key) => key switch
+    {
+        NavKey.X => PadButton.X,
+        NavKey.Select => PadButton.Back,
+        NavKey.RightShoulder => PadButton.RightShoulder,
+        _ => null,
+    };
+
     /// <summary>
-    /// Under a tutorial box (not a fighter's speech), Enter is the board's while some dice can be
-    /// played on some card: a dice or a card is held and the pair played as anywhere else, and the
-    /// other rows do what they always do. Given to the game, A acted on the card under the game's
-    /// cursor, the one the player had last looked at, from whatever row: the game chose that card
-    /// and waited for a dice for it, and Left and Right could not leave it (a player's report,
-    /// 2026-12-13, in the first fight once the Sword comes back next to Combat Roll).
-    /// With nothing to play, Enter is the game's: that is when the tutorial waits for A to go on.
+    /// Enter while the player cannot act. The game always gets it (a fighter's speech, the messages
+    /// of a flight and the tutorial's "Ouch." wait for A); with nothing of that up, Enter on an
+    /// action does nothing in the game, so the mod says what it is waiting for.
+    /// </summary>
+    private bool EnterOffTurn(ScreenContext ctx)
+    {
+        if (_row == Row.Actions && !TextboxOpen(ctx) && !ctx.Bridge.Eval(Combat + ".attempttoflee").AsBool())
+        {
+            if (_turnOf == "monster") ctx.Say(Strings.T("battle.enemy_turn", ctx.Translate(ctx.Bridge.Eval("{Game}.monster.name").AsString())), interrupt: true);
+            else ctx.Say(Strings.T("action.wait"), interrupt: true);   // "Your turn." was said, the dice have not landed
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Under a tutorial box (not a fighter's speech), Enter is the board's on an action the game
+    /// has on screen, while the tutorial waits for a move of the player's
+    /// (Tutorial.waitingforevent), and while some dice can be played on some card: a dice or a card
+    /// is held and the pair played as anywhere else, and the other rows do what they always do.
+    /// Given to the game, A acted on the card under the game's cursor, the one the player had last
+    /// looked at, from whatever row: the game chose that card and waited for a dice for it, and Left
+    /// and Right could not leave it (a player's report, 2026-12-13, in the first fight once the
+    /// Sword comes back next to Combat Roll).
+    /// With none of these, Enter is the game's: that is when the tutorial waits for A to go on.
+    /// Until v1.7.1 the actions row was not in the rule: under "Press X to End Turn" nothing can be
+    /// played, so Enter on End turn went to the game as A and did nothing, while E worked (a
+    /// player's report, 2026-12-15).
     /// What is known of the Warrior's tutorial (both fights played through, 2026-12-13): a box that
     /// Enter must move on ("Nice! Because you used a 5", "Oh no, you rolled a 1!", "When you take
     /// damage...") only comes up when no dice and card can be played, and a box that waits for a
@@ -287,6 +346,8 @@ public sealed partial class CombatHandler
     private bool BoardPlaysUnderTutorial(ScreenContext ctx)
     {
         if (SpeechBoxOpen(ctx) || !Acting(ctx)) return false;
+        if (_row == Row.Actions && CurrentRowItems(ctx, Row.Actions, acting: true).Count > 0) return true;
+        if (ctx.Bridge.Eval("{Tutorial}.waitingforevent").AsBool()) return true;
         return CurrentBoard(ctx).Dice.Any(d => !d.Die.Locked && d.Fits.Any(f => f));
     }
 
@@ -345,8 +406,21 @@ public sealed partial class CombatHandler
         if (acting && _row == Row.Cards) { MoveCard(ctx, step); return; }
         if (acting && _row == Row.Dice) { MoveDie(ctx, step); return; }
         var items = CurrentRowItems(ctx, _row, acting);
+        FollowAction(items);
         if (items.Count > 0) _rowAt[(int)_row] = Math.Clamp(_rowAt[(int)_row] + step, 0, items.Count - 1);
+        _action = null;   // moved: the place in the list decides, not the action named before
         SpeakRow(ctx, acting, withTitle: false, items);
+    }
+
+    /// <summary>
+    /// On the actions row, keeps the place on the action last named when the list has changed since
+    /// (the tutorial brings buttons in, the Jester's discard comes and goes).
+    /// </summary>
+    private void FollowAction(List<GroupItem> items)
+    {
+        if (_row != Row.Actions || _action is not { } button) return;
+        var at = items.FindIndex(i => i.Button == button);
+        if (at >= 0) _rowAt[(int)Row.Actions] = at;
     }
 
     /// <summary>The current item of the current row, spoken and put in the review list. The ends do not wrap: the last item is said again with its place.</summary>
@@ -357,7 +431,9 @@ public sealed partial class CombatHandler
         if (acting && _row == Row.Dice) { SpeakDie(ctx, CurrentBoard(ctx), title); return; }
         items ??= CurrentRowItems(ctx, _row, acting);
         if (items.Count == 0) { SayNone(ctx); return; }
+        FollowAction(items);
         var at = _rowAt[(int)_row] = Math.Clamp(_rowAt[(int)_row], 0, items.Count - 1);
+        if (_row == Row.Actions) _action = items[at].Button;
         var text = WithPosition(items[at].Text, at, items.Count);
         ctx.Say(title == null ? text : title + ": " + text, interrupt: true);
         ctx.FocusItem(items[at].Lines);
@@ -372,8 +448,10 @@ public sealed partial class CombatHandler
             Row.Dice => Strings.T(Coins.On ? "coins.none" : "dice.none"),
             Row.Cards => Strings.T("cards.none"),
             Row.EnemyCards => Strings.T("cards.enemy_none"),
+            Row.Actions => Strings.T("actions.none"),
             _ => Strings.T("group.none", RowTitle(_row)),
         };
+        if (_row == Row.Actions) _action = null;
         ctx.Say(none, interrupt: true);
         ctx.FocusItem(new[] { none });
     }
@@ -466,36 +544,47 @@ public sealed partial class CombatHandler
                                               new List<string> { BattleNarrator.DescribeStatus(s, withRule: false), s.Description }))
                    .ToList();
 
-    /// <summary>What Enter does on each action: the game button it presses.</summary>
-    private sealed record ActionItem(GroupItem Item, PadButton Button);
-
-    private List<GroupItem> ActionItems(ScreenContext ctx) => Actions(ctx).Select(a => a.Item).ToList();
-
-    private List<ActionItem> Actions(ScreenContext ctx)
+    /// <summary>
+    /// What the player can do besides playing dice, each with the game button Enter presses. Only
+    /// what the game has on screen: its tutorial brings the buttons in one at a time
+    /// (Tutorial.show_endturn, show_flee, and show_playerstats for the limit break's bar) and
+    /// ignores the keys of the others, seen live 2026-12-15. Outside the tutorial all three are true.
+    /// Fleeing is left out too while Combat.canflee is false or Rules.disableflee is set: Back then
+    /// does nothing (each written by hand to see, 2026-12-15; with a gamepad the game never draws a
+    /// flee button).
+    /// </summary>
+    private List<GroupItem> ActionItems(ScreenContext ctx)
     {
-        var items = new List<ActionItem>();
+        var items = new List<GroupItem>();
+        var game = ctx.Bridge.Batch("{Tutorial}.tutorialactive", "{Tutorial}.show_playerstats", "{Tutorial}.show_endturn", "{Tutorial}.show_flee",
+                                    Combat + ".canflee", "{Rules}.disableflee");
+        bool Shown(int flag) => !game[0].AsBool() || game[flag].AsBool(true);
         var v = ctx.Bridge.Batch("{Game}.player.limitvalue", "{Game}.player.limitmax", "{Game}.player.limitbreak.name", "{Game}.player.limitbreak.description");
-        if (v[1].AsInt() > 0 && v[2].Exists)
+        if (v[1].AsInt() > 0 && v[2].Exists && Shown(1))
         {
             var name = ctx.Translate(v[2].AsString());
             var rule = ctx.Translate(v[3].AsString());
             var ready = v[0].AsInt() >= v[1].AsInt();
-            var text = ready ? Strings.T("action.limit_ready", name, rule) : Strings.T("action.limit_charging", name, v[0].AsInt(), v[1].AsInt(), rule);
+            // Silence is drawn over the bar in place of the limit break's name, and the game ignores
+            // its button (Fighter.drawlimitbreak): its own word for it, and Enter says it again.
+            var silenced = (ctx.Bridge.Pluck("{Game}.player.status", "type") ?? new()).Any(r => r[0].AsString() == "silence");
+            var text = silenced ? TextCleanup.Join(name, ctx.Translate("silenced"))
+                     : ready ? Strings.T("action.limit_ready", name, rule) : Strings.T("action.limit_charging", name, v[0].AsInt(), v[1].AsInt(), rule);
             var lines = new List<string> { name + ", " + Strings.T("battle.limit", v[0].AsInt(), v[1].AsInt()), rule };
             // The rule as the game translated it, icons and all, for the keyword lookup.
             var raw = ctx.Bridge.Eval("{MyLocale}.translate(" + GameValue.Quote(v[3].AsString()) + ")");
             lines.AddRange(StatusKeywords.Lines(ctx, new[] { raw.Exists ? raw.AsString() : v[3].AsString() }));
-            items.Add(new ActionItem(new GroupItem(text, lines), PadButton.RightShoulder));
+            items.Add(new GroupItem(text, lines, PadButton.RightShoulder, Blocked: silenced));
         }
+        void Add(string text, PadButton button) => items.Add(new GroupItem(text, new List<string> { text }, button));
         var skill = DescribeSkillPanel(ctx);
-        if (skill.Length > 0) items.Add(new ActionItem(new GroupItem(skill, new List<string> { skill }), PadButton.Y));
+        if (skill.Length > 0) Add(skill, PadButton.Y);
         // The Jester's discard exists only while her hand has a match and the game has the button.
-        if (_narrator.PlayerHasDeck && CanDiscard(ctx))
-            items.Add(new ActionItem(new GroupItem(Strings.T("action.jester"), new List<string> { Strings.T("action.jester") }), PadButton.Y));
+        if (_narrator.PlayerHasDeck && CanDiscard(ctx)) Add(Strings.T("action.jester"), PadButton.Y);
         var witch = (ctx.Bridge.Pluck("{Game}.player.equipment", "skillcard") ?? new()).Any(r => r[0].AsString() == "witch");
-        if (witch && CanThrowDice(ctx)) items.Add(new ActionItem(new GroupItem(Strings.T("action.witch_throw"), new List<string> { Strings.T("action.witch_throw") }), PadButton.Y));
-        items.Add(new ActionItem(new GroupItem(Strings.T("action.end_turn"), new List<string> { Strings.T("action.end_turn") }), PadButton.X));
-        items.Add(new ActionItem(new GroupItem(Strings.T("action.flee"), new List<string> { Strings.T("action.flee") }), PadButton.Back));
+        if (witch && CanThrowDice(ctx)) Add(Strings.T("action.witch_throw"), PadButton.Y);
+        if (Shown(2)) Add(Strings.T("action.end_turn"), PadButton.X);
+        if (Shown(3) && game[4].AsBool(true) && !game[5].AsBool()) Add(Strings.T("action.flee"), PadButton.Back);
         return items;
     }
 
@@ -827,13 +916,20 @@ public sealed partial class CombatHandler
             case Row.Dice: ActivateDie(ctx); return true;
             case Row.Actions:
             {
-                var actions = Actions(ctx);
-                if (actions.Count == 0) return true;
-                var action = actions[Math.Clamp(_rowAt[(int)Row.Actions], 0, actions.Count - 1)];
+                // The action is the one the player last heard, wherever it is in the list now. Gone, or
+                // never heard (the row was empty a moment ago), what is there is named and not done.
+                var actions = CurrentRowItems(ctx, Row.Actions, acting: true);
+                var action = _action == null ? null : actions.FirstOrDefault(a => a.Button == _action);
+                if (action is not { Blocked: false, Button: { } button })
+                {
+                    SpeakRow(ctx, acting: true, withTitle: false, actions);
+                    return true;
+                }
                 LowerDie(ctx);
                 _hold = null;
                 _boardGeneration++;
-                Tap(ctx, action.Button);
+                ctx.Log($"Action: {button}.");
+                Tap(ctx, button);
                 return true;
             }
             default:

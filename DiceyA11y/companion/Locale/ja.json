@@ -145,6 +145,8 @@
  "dice.burning": "炎上",
  "dice.none": "サイコロが残っていません",
  "cards.none": "カードが残っていません",
+ "actions.none": "今できる行動はありません",
+ "action.wait": "少し待ってください。ターンが始まるところです",
  "dice.list": "自分のサイコロ: {0}",
  "cards.yours": "自分のカード: {0}",
  "cards.enemy": "敵のカード: {0}",

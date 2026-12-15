@@ -145,6 +145,8 @@
  "dice.burning": "ar dân",
  "dice.none": "Dim dis ar ôl",
  "cards.none": "Dim cardiau ar ôl",
+ "actions.none": "Dim gweithredoedd ar gael nawr",
+ "action.wait": "Arhosa eiliad, mae dy dro newydd ddechrau",
  "dice.list": "Dy ddis: {0}",
  "cards.yours": "Dy gardiau: {0}",
  "cards.enemy": "Cardiau'r gelyn: {0}",

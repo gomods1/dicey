@@ -145,6 +145,8 @@
  "dice.burning": "brennend",
  "dice.none": "Keine Würfel mehr",
  "cards.none": "Keine Karten mehr",
+ "actions.none": "Gerade keine Aktionen verfügbar",
+ "action.wait": "Einen Moment, dein Zug beginnt gerade erst",
  "dice.list": "Deine Würfel: {0}",
  "cards.yours": "Deine Karten: {0}",
  "cards.enemy": "Gegnerische Karten: {0}",

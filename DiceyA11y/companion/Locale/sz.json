@@ -145,6 +145,8 @@
  "dice.burning": "hajcuje sie",
  "dice.none": "Niy ôstały żŏdne koble",
  "cards.none": "Niy ôstały żŏdne karty",
+ "actions.none": "Terŏz niy ma żŏdnych fōngowań",
+ "action.wait": "Czekej chwila, twoja tura dopiyro sie zaczyno",
  "dice.list": "Twoje koble: {0}",
  "cards.yours": "Twoje karty: {0}",
  "cards.enemy": "Karty niyprzŏciela: {0}",

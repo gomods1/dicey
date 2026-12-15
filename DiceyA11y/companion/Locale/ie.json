@@ -145,6 +145,8 @@
  "dice.burning": "trí thine",
  "dice.none": "Níl aon dísle fágtha",
  "cards.none": "Níl aon chárta fágtha",
+ "actions.none": "Níl aon ghníomh ar fáil faoi láthair",
+ "action.wait": "Fan nóiméad, níl do sheal ach ag tosú",
  "dice.list": "Do dhíslí: {0}",
  "cards.yours": "Do chártaí: {0}",
  "cards.enemy": "Cártaí an namhad: {0}",

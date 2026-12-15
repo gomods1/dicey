@@ -145,6 +145,8 @@
  "dice.burning": "燃燒",
  "dice.none": "沒有剩下的骰子",
  "cards.none": "沒有剩下的卡牌",
+ "actions.none": "現在沒有可用的行動",
+ "action.wait": "請稍等，你的回合剛剛開始",
  "dice.list": "你的骰子：{0}",
  "cards.yours": "你的卡牌：{0}",
  "cards.enemy": "敵人的卡牌：{0}",

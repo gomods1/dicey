@@ -145,6 +145,8 @@
  "dice.burning": "brûlant",
  "dice.none": "Plus aucun dé",
  "cards.none": "Plus aucune carte",
+ "actions.none": "Aucune action disponible pour l'instant",
+ "action.wait": "Un instant, votre tour commence à peine",
  "dice.list": "Vos dés : {0}",
  "cards.yours": "Vos cartes : {0}",
  "cards.enemy": "Cartes de l'ennemi : {0}",

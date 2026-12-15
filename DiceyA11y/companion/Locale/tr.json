@@ -145,6 +145,8 @@
  "dice.burning": "yanıyor",
  "dice.none": "Hiç zar kalmadı",
  "cards.none": "Hiç kart kalmadı",
+ "actions.none": "Şu anda kullanılabilir eylem yok",
+ "action.wait": "Biraz bekle, turun daha yeni başlıyor",
  "dice.list": "Zarların: {0}",
  "cards.yours": "Kartların: {0}",
  "cards.enemy": "Düşman kartları: {0}",

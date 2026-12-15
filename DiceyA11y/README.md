@@ -166,7 +166,9 @@ The Warrior's tutorial teaches the card first ("Press Enter to select your Sword
 that starting from the dice works too, and both orders play through the tutorial. While one of
 its boxes only wants you to read it ("Nice! Because you used a 5..."), Enter moves it on.
 
-**E** ends your turn (or Enter on "End turn" in the actions row). Damage, healing, status
+**E** ends your turn (or Enter on "End turn" in the actions row). The actions row lists only what
+the game lets you use: the Warrior's tutorial brings in the limit break and ending the turn one at
+a time, and some fights cannot be fled. Damage, healing, status
 effects, what the enemy plays and whose turn it is are spoken as they happen. A status effect is
 explained the first time it appears in a fight ("Frog shield 3. Blocks the opponent's damage").
 

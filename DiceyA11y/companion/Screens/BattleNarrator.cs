@@ -84,6 +84,7 @@ public sealed class BattleNarrator
     private bool _started, _ended, _diceAnnounced;
     private List<string> _freeDice = new(), _pendingFreeDice = new();
     private DateTime _freeDiceChangedAt;
+    private int _poolSize;
     private List<string> _enemyDice = new(), _pendingEnemyDice = new();
     private DateTime _enemyDiceChangedAt;
 
@@ -95,7 +96,7 @@ public sealed class BattleNarrator
         _player = _enemy = null;
         _phaseOwner = "";
         _started = _ended = _diceAnnounced = false;
-        _freeDice = new(); _pendingFreeDice = new();
+        _freeDice = new(); _pendingFreeDice = new(); _poolSize = 0;
         _enemyDice = new(); _pendingEnemyDice = new();
         _details.Clear();
         _recentStatuses.Clear();
@@ -300,11 +301,16 @@ public sealed class BattleNarrator
             ctx.SayEvent(owner == "player" ? Strings.T("battle.your_turn") : Strings.T("battle.enemy_turn", enemy.Name));
         }
 
+        // The Reunion Witch's Retry deals the turn again in the middle of it (the phase goes back to
+        // fetchequipment): the dice are news again, even when they are the same ones.
+        if (_phaseOwner == "player" && _diceAnnounced && phase.EndsWith("fetchequipment", StringComparison.Ordinal)) _diceAnnounced = false;
+
         // The dice exist only once they have been thrown and the player may act.
         if (_phaseOwner == "player" && !_diceAnnounced && phase.EndsWith("allocatedice", StringComparison.Ordinal) && player.Dice.Count > 0)
         {
             _diceAnnounced = true;
             _freeDice = _pendingFreeDice = FreeDice(player);
+            _poolSize = player.Dice.Count;
             if (ctx.Config.AnnounceDice)
                 ctx.SayEvent(DiceList(player, _freeDice));
         }
@@ -336,18 +342,24 @@ public sealed class BattleNarrator
     /// <summary>
     /// Cards that split, reroll, bump or duplicate a dice change what the player holds. A
     /// dice merely being spent is not news; a dice that was not there before is. Dice are
-    /// created one at a time, so wait until the pool has stopped changing.
+    /// created one at a time, so wait until the pool has stopped changing. A reroll that lands on the
+    /// same number leaves the same list behind (a 6 rerolled into a 6 was silent, as if Enter had
+    /// done nothing, 2026-12-15): the new dice still makes the pool longer.
     /// </summary>
     private void AnnounceNewDice(ScreenContext ctx, FighterState player)
     {
         var free = FreeDice(player);
         if (!free.SequenceEqual(_pendingFreeDice)) { _pendingFreeDice = free; _freeDiceChangedAt = DateTime.UtcNow; return; }
-        if (free.SequenceEqual(_freeDice) || DateTime.UtcNow - _freeDiceChangedAt < TimeSpan.FromMilliseconds(600)) return;
+        _poolSize = Math.Min(_poolSize, player.Dice.Count);
+        var grew = player.Dice.Count > _poolSize;
+        if (free.SequenceEqual(_freeDice) && !grew || DateTime.UtcNow - _freeDiceChangedAt < TimeSpan.FromMilliseconds(600)) return;
 
         var left = new List<string>(_freeDice);
         var added = free.Where(d => !left.Remove(d)).ToList();
+        var replaced = grew && free.Count > 0 && free.Count >= _freeDice.Count;
         _freeDice = free;
-        if (added.Count > 0 && ctx.Config.AnnounceDice)
+        _poolSize = player.Dice.Count;
+        if ((added.Count > 0 || replaced) && ctx.Config.AnnounceDice)
             ctx.SayEvent(DiceList(player, free));
     }
 

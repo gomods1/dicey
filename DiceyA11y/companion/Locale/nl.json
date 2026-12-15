@@ -145,6 +145,8 @@
  "dice.burning": "brandend",
  "dice.none": "Geen dobbelstenen meer",
  "cards.none": "Geen kaarten meer",
+ "actions.none": "Nu geen acties beschikbaar",
+ "action.wait": "Een ogenblik, je beurt begint net",
  "dice.list": "Je dobbelstenen: {0}",
  "cards.yours": "Jouw kaarten: {0}",
  "cards.enemy": "Kaarten van de vijand: {0}",

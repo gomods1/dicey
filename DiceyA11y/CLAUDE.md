@@ -449,6 +449,34 @@ narrator's last reading). What the board does to the game, all verified live:
   (over the enemy's Fireball) were taken for card text and never read, and the second "Press X to
   End Turn" was muted as a line already said in the battle. The first step's line gets "Or start
   from the dice: ..." (`hint.dice_first`): a player heard the tutorial insist on card first.
+- **The actions row does what its shortcuts do** (a player's report, 2026-12-15: Enter on End turn
+  sometimes did nothing, sometimes only made the card-chosen sound, while E never failed). Two causes:
+  (1) under a tutorial box Enter went to the game as A whenever nothing could be played, which is
+  exactly when the tutorial says "Press X to End Turn"; now Enter on an action is the board's, and so
+  is Enter on any row while `Tutorial.waitingforevent` is true. (2) The row went back to the cards or
+  dice when the dice landed, 1.6 s after "Your turn.": a player already on End turn was moved without
+  a word and Enter picked up a dice. It now goes back as the turn passes (`Combat.turn`, or a higher
+  `turncount`). Rules that follow:
+  - Only buttons the game has on screen are on the row: `Tutorial.show_endturn`, `show_flee`,
+    `show_playerstats` (the limit break's bar) while `Tutorial.tutorialactive`; all true afterwards.
+    While one is false the game ignores its key too, so E, W and Backspace answer with the tutorial's
+    own line. Flee also needs `Combat.canflee` and not `Rules.disableflee` (Madison's puzzle fight,
+    Reunion Witch).
+  - Enter does the action **last named** (`_action`, by its button), not the one at that index: when
+    the Jester's discard is spent, End turn takes its place in the list and is named, not pressed.
+  - Off the turn Enter still goes to the game (speech, the messages of a flight), and on this row the
+    mod says "Frog's turn" or "Wait a moment, your turn is just starting".
+  - A silenced limit break ("silence" in `player.status`) says "silenced"; the game ignores RB then.
+  - Box `type` (0 `clicktodismiss`, 1) does not tell which boxes wait for A: "Bam! 6 damage!" is type
+    1 and waits for A.
+  - `tools/actiontest.py` presses Enter on every action of the running fight and checks the game's
+    state; run on the six contestants, the finale and the six Reunion contestants.
+- **A reroll that lands on the same number** is said ("Your dice: 6" again): the list of free dice is
+  the same, but the pool is one longer. Not covered: the Reunion Warrior's Reroll skill changes his
+  dice in place, so the same numbers again stay silent.
+- **The Reunion Witch's panel** is the Mastermind card (`Fighter.stolencard`) with a RETRY button under
+  it (Y): the puzzle's turn is dealt again (`turncount` 3, 2, 3; `playerturn:fetchequipment`), and the
+  dice are read again. The card's text was once read as what R does.
 - **The Witch** throws a dice with Y (`Game.throwdice`; a strip of its own under the book, "THROW
   DICE (Y): Do 1 damage", while `SpellbookPublic.canthrowdice`). Her book never takes the number of
   an empty page ("Dice doesn't fit!"), and a dice dropped over the strip did nothing. Y threw the

@@ -145,6 +145,8 @@
  "dice.burning": "en flames",
  "dice.none": "No et queden daus",
  "cards.none": "No et queden cartes",
+ "actions.none": "Ara no hi ha cap acció disponible",
+ "action.wait": "Espera un moment, el teu torn tot just comença",
  "dice.list": "Els teus daus: {0}",
  "cards.yours": "Les teves cartes: {0}",
  "cards.enemy": "Cartes de l'enemic: {0}",

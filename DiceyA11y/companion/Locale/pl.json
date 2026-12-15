@@ -145,6 +145,8 @@
  "dice.burning": "płonie",
  "dice.none": "Nie zostały żadne kostki",
  "cards.none": "Nie zostały żadne karty",
+ "actions.none": "Brak dostępnych akcji w tej chwili",
+ "action.wait": "Chwileczkę, twoja tura dopiero się zaczyna",
  "dice.list": "Twoje kostki: {0}",
  "cards.yours": "Twoje karty: {0}",
  "cards.enemy": "Karty przeciwnika: {0}",

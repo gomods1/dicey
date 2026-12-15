@@ -145,6 +145,8 @@
  "dice.burning": "발화",
  "dice.none": "남은 주사위가 없습니다",
  "cards.none": "남은 카드가 없습니다",
+ "actions.none": "지금 할 수 있는 행동이 없습니다",
+ "action.wait": "잠시만요, 이제 막 턴이 시작되고 있습니다",
  "dice.list": "내 주사위: {0}",
  "cards.yours": "내 카드: {0}",
  "cards.enemy": "적 카드: {0}",
