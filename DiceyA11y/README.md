@@ -18,7 +18,7 @@ the Bonus Round's rule changes, the menus (options, progress editor, mods, chall
 the Reunion and Halloween packs have been driven from the keyboard with the speech output
 checked. `SCREENS.md` lists each screen with what was checked. For anything that only a
 mouse could reach there is a screen cursor (Ctrl+Page Down / Page Up, Ctrl+Enter clicks).
-It has not yet been tested by a blind player — reports are very welcome.
+Bug reports are very welcome.
 
 ---
 
