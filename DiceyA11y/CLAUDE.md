@@ -551,6 +551,12 @@ is on offer is `leveluprewards` filtered to `Game.player.level`. A required rewa
 matched to its Take button by left edge or middle: the French "UN DÉ SUPPLÉMENTAIRE !" starts
 1290 px left of Take and only "VOUS RECEVEZ" was read. The drawn "LEVEL UP" is the game's
 `translate("Level Up")` ("Niveau+"), muted after the mod's own line in every language.
+A choice need not hold a single card (`equipment` is null for `witchupgrade`, `witchprecast`,
+`extradice`, `upgrade`, `delete`, `copy`, `boosterpack`): the Witch's levels 3, 5 and 6 and the
+Jester's packs were heard, and brailled, as a bare "Take, 1 of 3" (fixed 2026-12-30). In
+`chooseoptionalrewards` the caption over each Take is always read with it, and no longer as loose
+text on arrival. A Jester pack is `LevelUpReward.boosterpack`, an array of cards: its caption,
+then each different card.
 
 **Cards anywhere (`CardText`, `CardScreenHandler`)** — a card is described from the
 `elements.Equipment` object: name + `namemodifier`, rules text, `slots`. Rules text comes

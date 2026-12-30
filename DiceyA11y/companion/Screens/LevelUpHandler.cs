@@ -141,12 +141,46 @@ public sealed partial class LevelUpHandler : CardScreenHandler
     private static string ColumnCaption(ScreenContext ctx, NavButton focus, double halfWidth = 450, int top = 400)
     {
         var labels = new HashSet<string>(ctx.State.Buttons.Select(b => StageCleaner.Key(b.Label)));
-        // By the left edge or the middle: a long line is centred over its button and starts far to
-        // the left of it ("UN DÉ SUPPLÉMENTAIRE !" starts 1290 px left of Take; only "VOUS RECEVEZ" was read).
-        var lines = ctx.Stage.Current.Where(p => p.Y > top && p.Y < focus.Y - 20 && !labels.Contains(p.Key)
-                                                 && Math.Min(Math.Abs(p.X - focus.X), Math.Abs(p.X + p.Width / 2.0 - focus.X)) < halfWidth)
-                       .Select(p => p.Text);
+        var lines = ctx.Stage.Current.Where(p => !labels.Contains(p.Key) && InColumn(p, focus, halfWidth, top)).Select(p => p.Text);
         return TextCleanup.JoinLines(lines);
+    }
+
+    /// <summary>
+    /// By the left edge or the middle: a long line is centred over its button and starts far to
+    /// the left of it ("UN DÉ SUPPLÉMENTAIRE !" starts 1290 px left of Take; only "VOUS RECEVEZ" was read).
+    /// </summary>
+    private static bool InColumn(Paragraph p, NavButton button, double halfWidth = 450, int top = 400)
+        => p.Y > top && p.Y < button.Y - 20
+           && Math.Min(Math.Abs(p.X - button.X), Math.Abs(p.X + p.Width / 2.0 - button.X)) < halfWidth;
+
+    /// <summary>
+    /// "Choose a reward!": every Take belongs to the card or the caption over it, also when none of
+    /// the rewards is a card. The Witch's levels 3, 5 and 6 offer only an upgraded spell slot, an
+    /// extra dice and a prepared spell slot, and were heard as "Take, 1 of 3" (2026-12-30).
+    /// </summary>
+    private bool RewardChoice => _state == "chooseoptionalrewards";
+
+    /// <summary>
+    /// The Jester's booster pack (LevelUpReward.boosterpack: the front card, then the ones behind it;
+    /// .equipment is null). Its caption first ("Flame Blast pack, Flame Blast and 2x Spark"), then each
+    /// different card in full: off the stage the three overlapping faces read as one jumble.
+    /// </summary>
+    private static string BoosterPack(ScreenContext ctx, NavButton focus)
+    {
+        const string rewards = Screen + ".leveluprewards";
+        var level = ctx.Bridge.Eval("{Game}.player.level").AsInt();
+        var rows = ctx.Bridge.Pluck(rewards, "level", "type") ?? new();
+        for (var i = 0; i < rows.Count; i++)
+        {
+            if (rows[i][0].AsInt() != level || rows[i][1].AsString() != "boosterpack") continue;
+            var pack = $"{rewards}[{i}].boosterpack";
+            var cards = ctx.Bridge.Pluck(pack, "name", "x", "y", "width", "height") ?? new();
+            if (cards.Count == 0 || focus.X < cards[0][1].AsDouble() || focus.X > cards[0][1].AsDouble() + cards[0][3].AsDouble()) continue;
+            var parts = new List<string> { ColumnCaption(ctx, focus, top: (int)(cards[0][2].AsDouble() + cards[0][4].AsDouble())) };
+            parts.AddRange(Enumerable.Range(0, cards.Count).DistinctBy(c => cards[c][0].AsString()).Select(c => CardText.Full(ctx, $"{pack}[{c}]")));
+            return TextCleanup.JoinSentences(parts.ToArray());
+        }
+        return "";
     }
 
     /// <summary>
@@ -186,13 +220,15 @@ public sealed partial class LevelUpHandler : CardScreenHandler
         var focus = ctx.State.Focus;
         if (focus != null && RequiredReward && ctx.State.Buttons.Count == 1)
             return TextCleanup.JoinSentences(ColumnCaption(ctx, focus, halfWidth: 1200, top: 150), PressEnterTo(focus.Label));
-        if (focus == null || Cards.Count == 0 || FocusedCard(ctx) >= 0) return base.DescribeFocus(ctx);
-        return TextCleanup.JoinSentences(ColumnCaption(ctx, focus), base.DescribeFocus(ctx));
+        if (focus == null || Cards.Count == 0 && !RewardChoice || FocusedCard(ctx) >= 0) return base.DescribeFocus(ctx);
+        var pack = RewardChoice ? BoosterPack(ctx, focus) : "";
+        return TextCleanup.JoinSentences(pack.Length > 0 ? pack : ColumnCaption(ctx, focus), base.DescribeFocus(ctx));
     }
 
     protected override bool ShouldSpeak(ScreenContext ctx, Paragraph p)
         => base.ShouldSpeak(ctx, p) && !Multiplier().IsMatch(p.Text) && p.Y < 2100   // below: the map's status strip
            && !(_state == "inventorgadgets" && p.Y > 1400)                              // gadget captions: read with their button
+           && !(RewardChoice && ctx.State.Buttons.Any(b => InColumn(p, b)))                // reward captions: read with their Take
            && !(RequiredReward && p.Y > 150 && p.Y < 1700)                                 // the reward's words: read with Take (the button registers a poll after them)
            && !p.Text.TrimEnd().EndsWith(':')                                           // "Next level:" labels a row of stars
            && !(_leveled && Letters(p.Text) is var drawn                                // the drawn "LEVEL UP": said already
